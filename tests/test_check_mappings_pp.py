@@ -79,6 +79,8 @@ class TestPrintGapReport:
         assert "WARNING" in out
         assert "BRAND_NEW_TR_EVENT" in out
         assert "2026-08-01 Hypoport -- Etwas Neues" in out
+        # --incremental retries gaps, so booking one manually can otherwise end up in PP twice
+        assert "don't import a manually booked one twice" in out
 
     def test_error_prints_exception(self, capsys):
         print_gap_report([{"id": "broken"}])

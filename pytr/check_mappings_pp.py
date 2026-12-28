@@ -57,6 +57,7 @@ def print_gap_report(events: list[dict], report: ConversionReport | None = None)
         print("WARNING: events missing from the CSVs — transactions may be missing in PP.")
         print("  Check these in the TR app and book them manually if needed; please also")
         print("  report them so the parser can be extended.")
+        print("  --incremental exports them again once supported: don't import a manually booked one twice.")
         for label, issues in (("Unknown event", report.unknown), ("Failed to convert", report.errors)):
             for issue in issues:
                 print(f"  {label}: [{issue.key}] {issue.event}" + (f"\n      {issue.detail}" if issue.detail else ""))
