@@ -639,3 +639,21 @@ class TestExportPpRetriesUnconvertedEvents:
         downloader = MagicMock()
         _run_export_pp([*self.ARGV, str(tmp_path), "-F", str(tmp_path / "docs")], fake_downloader=downloader)
         downloader.return_value.dl.assert_not_called()
+
+
+def test_documents_with_signed_urls_are_sorted_into_event_type_folders(tmp_path):
+    """Regression: event_type was only set for URLs without "?", so TR's signed URLs crashed -F."""
+    doc = {"id": "d1", "title": "Abrechnung", "detail": "15.08.2026", "action": {"payload": "https://x/a.pdf?sig=1"}}
+    event = {
+        **_tr_event("e1"),
+        "eventType": "TRADING_TRADE_EXECUTED",
+        "details": {"sections": [{"type": "documents", "data": [doc]}]},
+    }
+    downloader = MagicMock()
+    docs = tmp_path / "docs"
+    _run_export_pp(
+        ["pytrpp2", "export_pp", *LOGIN_ARGS, "-F", str(docs)], fake_tl_events=[event], fake_downloader=downloader
+    )
+    (_, path), _ = downloader.return_value.dl.call_args
+    assert path.parent.name == "Trading_Trade_Executed"
+    assert path.name == "2026-08-15 - Abrechnung - d1.pdf"

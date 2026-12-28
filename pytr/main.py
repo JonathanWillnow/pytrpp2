@@ -1042,8 +1042,8 @@ def main():
                                     ext = ext[ext.rindex(".") + 1 :].lower()
                                 except ValueError:
                                     ext = "pdf"
-                                    # Events without eventType still get a folder instead of aborting the download
-                                    event_type = event.get("eventType") or "Unknown"
+                                # Events without eventType still get a folder instead of aborting the download
+                                event_type = event.get("eventType") or "Unknown"
                                 eid = "" if event_type.upper() == "TAX_YEAR_END_REPORT" else f" - {doc['id']}"
                                 rel_path = (
                                     Path(string.capwords(event_type, "_"))
