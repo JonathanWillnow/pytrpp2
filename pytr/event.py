@@ -88,6 +88,7 @@ tr_event_type_mapping = {
     "TAX_REFUND": PPEventType.TAX_REFUND,
     # Trade invoices
     "BENEFITS_SPARE_CHANGE_EXECUTION": ConditionalEventType.TRADE_INVOICE,
+    "DIVIDEND_REINVESTMENT_TRADE_EXECUTED": ConditionalEventType.TRADE_INVOICE,
     "IPO_SUBSCRIPTION_ALLOCATION": ConditionalEventType.TRADE_INVOICE,
     "IPO_TRADE_EXECUTED": ConditionalEventType.TRADE_INVOICE,
     "ORDER_EXECUTED": ConditionalEventType.TRADE_INVOICE,
@@ -433,7 +434,10 @@ class Event:
                     and not shares_dict2
                 ):
                     shares_dict2 = item
-                elif ititle == "Transaktion" and not transaction_dict:
+                elif ititle == "Transaktion" and (
+                    # A reinvestment also has a top level "Transaktion" section, which only links to its dividend
+                    not transaction_dict or eventTypeStr == "DIVIDEND_REINVESTMENT_TRADE_EXECUTED"
+                ):
                     transaction_dict = item
                     sections = item.get("detail", {}).get("action", {}).get("payload", {}).get("sections", [])
 
@@ -802,7 +806,7 @@ class Event:
             ]
             and subtitle
             not in ["Wertlos", "Round up", "1 % Bonus", "Sparplan ausgeführt", "Aufruf von Zwischenpapieren"]
-            and eventTypeStr not in ["BENEFITS_SPARE_CHANGE_EXECUTION"]
+            and eventTypeStr not in ["BENEFITS_SPARE_CHANGE_EXECUTION", "DIVIDEND_REINVESTMENT_TRADE_EXECUTED"]
         ):
             get_event_logger().warning("Could not parse fees from %s", eventdesc)
             get_event_logger().debug("Failed to parse fees from %s", json.dumps(event_dict, indent=4))

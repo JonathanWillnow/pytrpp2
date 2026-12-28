@@ -94,6 +94,15 @@ def actual_pp_rows(rows) -> list[tuple]:
     ]
 
 
+# Rows that conv_pp books on top of upstream's transactions: TR does not list the cash dividend
+# behind a reinvestment in the timeline, so it is derived from the reinvestment event.
+EXTRA_PP_ROWS = {
+    "dividend_reinvestment.json": [
+        ("payment", "Dividende", Decimal("2.50"), "US67066G1040", None, Decimal("0.00"), Decimal("0.00"))
+    ],
+}
+
+
 @pytest.mark.parametrize("case", UPSTREAM_CASES, ids=[c["filename"] for c in UPSTREAM_CASES])
 def test_upstream_fixture_converts_to_expected_pp_rows(case):
     rows, report = Converter().process([load_event(case["filename"])])
@@ -106,7 +115,7 @@ def test_upstream_fixture_converts_to_expected_pp_rows(case):
         assert sum(report.ignored.values()) == 1
         return
 
-    expected = expected_pp_rows(case.get("transactions", []))
+    expected = expected_pp_rows(case.get("transactions", [])) + EXTRA_PP_ROWS.get(case["filename"], [])
     assert actual_pp_rows(rows) == expected
     assert report.converted == (1 if expected else 0)
 
@@ -206,6 +215,36 @@ def test_payment_fee_is_kept_visible():
     assert [w.detail for w in report.warnings] == [
         "fee of 7,00 EUR is not booked in payments.csv; verify the cash balance"
     ]
+
+
+class TestDividendReinvestment:
+    def test_books_dividend_and_buy_without_parser_warnings(self):
+        rows, report = Converter().process([load_event("dividend_reinvestment.json")])
+        assert [(r.kind, r.type, r.value, r.shares) for r in rows] == [
+            ("order", "Kauf", Decimal("2.50"), Decimal("0.02")),
+            ("payment", "Dividende", Decimal("2.50"), None),
+        ]
+        assert (report.gaps, report.converted) == ([], 1)
+        # The only warning is ours: TR gives no tax breakdown for a reinvested dividend.
+        (warning,) = report.warnings
+        assert "taxes" in warning.detail
+
+    def test_dividend_is_not_booked_twice_if_tr_lists_it(self):
+        dividend = load_event("bardividende.json")
+        dividend["id"] = "66666666-7777-8888-9999-000000000000"
+        rows, _ = Converter().process([load_event("dividend_reinvestment.json"), dividend])
+        assert sorted((r.type, r.value) for r in rows) == [
+            ("Dividende", Decimal("2.24")),
+            ("Kauf", Decimal("2.50")),
+        ]
+
+    def test_reinvestment_without_linked_dividend_is_reported(self):
+        """Booking only the buy would leave the cash account short by the dividend."""
+        event = load_event("dividend_reinvestment.json")
+        event["details"]["sections"] = event["details"]["sections"][:-1]
+        rows, report = Converter().process([event])
+        assert rows == []
+        assert [i.event_id for i in report.errors] == [event["id"]]
 
 
 # ---------------------------------------------------------------------------

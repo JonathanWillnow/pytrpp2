@@ -1,0 +1,165 @@
+{
+    "id": "11111111-2222-3333-4444-555555555555",
+    "timestamp": "2026-06-15T10:00:00.000+0000",
+    "title": "NVIDIA",
+    "icon": "logos/US67066G1040/v2",
+    "badge": null,
+    "subtitle": null,
+    "amount": {
+        "currency": "EUR",
+        "value": -2.5,
+        "fractionDigits": 2
+    },
+    "subAmount": null,
+    "status": "EXECUTED",
+    "action": {
+        "type": "timelineDetail",
+        "payload": "11111111-2222-3333-4444-555555555555"
+    },
+    "eventType": "DIVIDEND_REINVESTMENT_TRADE_EXECUTED",
+    "details": {
+        "id": "11111111-2222-3333-4444-555555555555",
+        "sections": [
+            {
+                "title": "Du hast 2,50 € reinvestiert",
+                "data": {
+                    "icon": {
+                        "asset": "logos/US67066G1040/v2",
+                        "badge": null
+                    },
+                    "subtitleText": "15 Juni · 12:00",
+                    "status": "executed"
+                },
+                "action": {
+                    "payload": "US67066G1040",
+                    "type": "instrumentDetail"
+                },
+                "type": "header"
+            },
+            {
+                "title": "Übersicht",
+                "data": [
+                    {
+                        "title": "Reinvestition",
+                        "detail": {
+                            "text": "Ausgeführt",
+                            "functionalStyle": "EXECUTED",
+                            "type": "status"
+                        },
+                        "style": "plain"
+                    },
+                    {
+                        "title": "Asset",
+                        "detail": {
+                            "text": "NVIDIA",
+                            "type": "text"
+                        },
+                        "style": "plain"
+                    },
+                    {
+                        "title": "Transaktion",
+                        "detail": {
+                            "text": "0,02 ×  125,00 €",
+                            "action": {
+                                "type": "infoPage",
+                                "payload": {
+                                    "id": "00000000-0000-0000-0000-000000000000",
+                                    "sections": [
+                                        {
+                                            "title": "Transaktion",
+                                            "data": {
+                                                "status": "executed"
+                                            },
+                                            "type": "header"
+                                        },
+                                        {
+                                            "data": [
+                                                {
+                                                    "title": "Aktienkurs",
+                                                    "detail": {
+                                                        "text": "125,00 €",
+                                                        "type": "text"
+                                                    },
+                                                    "style": "plain"
+                                                },
+                                                {
+                                                    "title": "Aktien",
+                                                    "detail": {
+                                                        "text": "0,02",
+                                                        "type": "text"
+                                                    },
+                                                    "style": "plain"
+                                                },
+                                                {
+                                                    "title": "Summe",
+                                                    "detail": {
+                                                        "text": "2,50 €",
+                                                        "type": "text"
+                                                    },
+                                                    "style": "plain"
+                                                }
+                                            ],
+                                            "type": "table"
+                                        }
+                                    ]
+                                },
+                                "displayMode": "bottomSheet"
+                            },
+                            "type": "text"
+                        },
+                        "style": "plain"
+                    },
+                    {
+                        "title": "Gebühr",
+                        "detail": {
+                            "text": "Kostenlos",
+                            "type": "text"
+                        },
+                        "style": "plain"
+                    },
+                    {
+                        "title": "Summe",
+                        "detail": {
+                            "text": "2,50 €",
+                            "type": "text"
+                        },
+                        "style": "plain"
+                    }
+                ],
+                "type": "table"
+            },
+            {
+                "title": "Transaktion",
+                "data": [
+                    {
+                        "title": "",
+                        "detail": {
+                            "leading": {
+                                "type": "avatar",
+                                "icon": "logos/US67066G1040/v2"
+                            },
+                            "content": {
+                                "type": "default",
+                                "title": "NVIDIA",
+                                "subtitle": "15 Juni • Dividende"
+                            },
+                            "trailing": {
+                                "type": "value",
+                                "title": "+2,50 €",
+                                "titleColor": "default",
+                                "strikethrough": false
+                            },
+                            "action": {
+                                "payload": "66666666-7777-8888-9999-000000000000",
+                                "type": "timelineDetail"
+                            },
+                            "type": "listItem"
+                        },
+                        "style": "plain"
+                    }
+                ],
+                "type": "table"
+            }
+        ]
+    }
+}

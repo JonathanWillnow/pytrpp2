@@ -2722,6 +2722,24 @@ test_data: list[dict] = [
             }
         ],
     },
+    {
+        "filename": "dividend_reinvestment.json",
+        "event_type": ConditionalEventType.TRADE_INVOICE,
+        "title": "NVIDIA",
+        "isin": "US67066G1040",
+        "shares": 0.02,
+        "value": -2.5,
+        "transactions": [
+            {
+                "Datum": "2026-06-15T10:00:00",
+                "Typ": "Kauf",
+                "Wert": -2.5,
+                "Notiz": "NVIDIA",
+                "ISIN": "US67066G1040",
+                "Stück": 0.02,
+            }
+        ],
+    },
 ]
 
 

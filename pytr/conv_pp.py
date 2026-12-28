@@ -102,6 +102,7 @@ class Issue:
     key: str  # eventType, or "<missing>: <subtitle>" for events without eventType
     event: str  # human-readable identification: date, title, subtitle, id
     detail: str = ""
+    event_id: str | None = None
 
 
 @dataclass
@@ -244,6 +245,41 @@ FORK_RULES: dict[str, Callable[[dict, Event], list[PPRow] | None]] = {
 }
 
 
+def _reinvested_dividend(raw: dict, event: Event, event_ids: set) -> list[PPRow]:
+    """The cash dividend behind a DIVIDEND_REINVESTMENT_TRADE_EXECUTED.
+
+    Upstream books the buy. TR does not list the dividend itself in the timeline, the buy only
+    links to it, so without this row the PP cash account would be short by the dividend.
+    """
+    for section in (raw.get("details") or {}).get("sections") or []:
+        if section.get("title") not in ("Transaktion", "Transaction") or not isinstance(section.get("data"), list):
+            continue
+        for item in section["data"]:
+            detail = item.get("detail") or {}
+            if "Dividend" not in str((detail.get("content") or {}).get("subtitle")):
+                continue
+            if (detail.get("action") or {}).get("payload") in event_ids:
+                return []  # the dividend has an event of its own
+            value = _money(Event._parse_float_from_text_value((detail.get("trailing") or {}).get("title", "")))
+            if not value:
+                raise ValueError("cannot parse the amount of the reinvested dividend")
+            title = event.title or ""
+            return [
+                PPRow(
+                    kind="payment",
+                    type="Dividende",
+                    value=value,
+                    currency=(raw.get("amount") or {}).get("currency") or "EUR",
+                    dt=event.date,
+                    note=f"Reinvestiert - {title}",
+                    isin=_isin(raw, event),
+                    name=title,
+                    warning="reinvested dividend is booked net, without taxes; see the dividend statement in TR",
+                )
+            ]
+    raise ValueError("reinvestment without a linked dividend")
+
+
 class _WarningCapture(logging.Handler):
     def __init__(self):
         super().__init__(logging.WARNING)
@@ -353,6 +389,7 @@ class Converter:
     def process(self, events: list[dict]) -> tuple[list[PPRow], ConversionReport]:
         report = ConversionReport(total=len(events))
         rows: list[PPRow] = []
+        event_ids = {raw.get("id") for raw in events}
         capture = _WarningCapture()
         event_logger = get_event_logger()
         event_logger.addHandler(capture)
@@ -370,10 +407,12 @@ class Converter:
                         capture.messages.clear()  # the rule overrides upstream's verdict
                     elif event.event_type is not None:
                         event_rows = self.rows_for_event(raw, event)
+                        if str(raw.get("eventType")).upper() == "DIVIDEND_REINVESTMENT_TRADE_EXECUTED":
+                            event_rows += _reinvested_dividend(raw, event, event_ids)
                     else:
                         event_rows = []
                 except Exception as e:
-                    report.errors.append(Issue(key, desc, f"{type(e).__name__}: {e}"))
+                    report.errors.append(Issue(key, desc, f"{type(e).__name__}: {e}", raw.get("id")))
                     continue
 
                 if event_rows:
@@ -381,7 +420,7 @@ class Converter:
                     rows.extend(event_rows)
                     report.warnings.extend(Issue(key, desc, r.warning) for r in event_rows if r.warning)
                 elif any(m.startswith(_UNKNOWN_EVENT_LOG_PREFIX) for m in capture.messages):
-                    report.unknown.append(Issue(key, desc))
+                    report.unknown.append(Issue(key, desc, event_id=raw.get("id")))
                 else:
                     report.ignored[key] = report.ignored.get(key, 0) + 1
                 for m in capture.messages:
