@@ -84,6 +84,30 @@ def _exported_event_ids(base_dir: Path) -> set[str]:
     return ids
 
 
+def _unconverted_events(base_dir: Path) -> list[dict]:
+    """Return the events that no completed run could convert so far, so --incremental can retry them.
+
+    A run lists them in unconverted.json. Their data is taken from its events.json, because they
+    may be older than the fetch window.
+    """
+    pending: dict[str, dict] = {}
+    converted: set[str] = set()
+    for _, run_dir in _completed_run_dirs(base_dir):
+        path = run_dir / "unconverted.json"
+        try:
+            unconverted = set(json.loads(path.read_text(encoding="utf-8"))) if path.is_file() else set()
+            events = json.loads((run_dir / "events.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError) as e:
+            raise RuntimeError(f"Cannot read the run folder {run_dir} ({e}); fix or remove it.") from e
+        for event in events:
+            if isinstance(event, dict) and "id" in event:
+                if event["id"] in unconverted:
+                    pending[event["id"]] = event
+                else:
+                    converted.add(event["id"])
+    return [event for event_id, event in pending.items() if event_id not in converted]
+
+
 def get_main_parser():
     def formatter(prog):
         width = min(shutil.get_terminal_size().columns // 3, 80)
@@ -928,6 +952,7 @@ def main():
             return -1
     elif args.command == "export_pp":
         exported_ids: set[str] = set()
+        retry_events: list[dict] = []
         if args.incremental:
             if not args.dir:
                 print("--incremental requires -D/--dir to be set.")
@@ -935,6 +960,8 @@ def main():
             last_ts = _find_last_run_timestamp(args.dir)
             if last_ts:
                 exported_ids = _exported_event_ids(args.dir)
+                retry_events = _unconverted_events(args.dir)
+                exported_ids -= {e["id"] for e in retry_events}
                 not_before = (last_ts - INCREMENTAL_OVERLAP).astimezone().timestamp()
                 log.info(
                     f"Incremental mode: last completed run {last_ts:%Y-%m-%d %H:%M:%S}; fetching events after "
@@ -978,6 +1005,14 @@ def main():
         if len(events) != len(tl.events):
             log.info(f"Incremental mode: dropped {len(tl.events) - len(events)} events exported by earlier runs")
 
+        # Only freshly fetched events have valid document URLs, so retried ones are not downloaded again
+        fetched_events = events
+        fetched_ids = {e.get("id") for e in events}
+        retried = [e for e in retry_events if e["id"] not in fetched_ids]
+        if retried:
+            log.info(f"Incremental mode: retrying {len(retried)} events that earlier runs could not convert")
+            events = events + retried
+
         # Write raw events first: if anything below fails, the data is still there to inspect
         # (e.g. with check_mappings) without fetching everything from TR again.
         if args.events_file:
@@ -990,7 +1025,7 @@ def main():
             log.info(f"Downloading documents into '{docs_dir}'")
             dl = PPDownloader(headers=tr._default_headers_web, max_workers=args.workers)
             files = []
-            for event in events:
+            for event in fetched_events:
                 if isinstance(event.get("details"), dict):
                     for section in event["details"].get("sections") or []:
                         if section.get("type") == "documents":
@@ -1040,6 +1075,9 @@ def main():
 
         if args.payments_file or args.orders_file:
             report = Converter().convert(events, args.payments_file, args.orders_file)
+            if args.dir and report.gaps:
+                with open(run_dir / "unconverted.json", "w", encoding="utf-8") as fh:
+                    json.dump([issue.event_id for issue in report.gaps], fh)
             print_gap_report(events, report)
 
     elif args.command == "check_mappings":

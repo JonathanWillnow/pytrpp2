@@ -62,6 +62,7 @@ Each run with `-D` creates a timestamped subfolder (`YYYY-MM-DD_HH-MM-SS`) insid
 - Only **completed** runs count (folder contains `events.json` and a CSV). A run that failed, e.g. at login, does not move the start point forward.
 - Events are re-fetched from **7 days before** the most recent completed run. Trade Republic publishes some events after their timestamp, and this overlap also absorbs the UTC/local-time difference in the timeline filter.
 - Events whose id already appears in an earlier run's `events.json` are skipped, so the overlap never creates duplicate transactions.
+- Events that could not be converted (listed in the run's `unconverted.json`) are tried again by the next incremental run, so they are exported once an update supports them.
 
 If no completed run is found, all events are fetched.
 

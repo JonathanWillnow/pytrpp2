@@ -588,3 +588,54 @@ class TestExportPpRobustness:
             fake_downloader=FakeDownloader,
         )
         assert queued == ["https://example.com/a.pdf"]
+
+
+class TestExportPpRetriesUnconvertedEvents:
+    """Regression: an event the converter did not know was marked as exported anyway, so
+    --incremental never exported it, not even after an update added support for it."""
+
+    ARGV = ["pytrpp2", "export_pp", *LOGIN_ARGS, "--incremental", "-D"]
+
+    def _unknown(self):
+        return {**_tr_event("u1"), "subtitle": "Brand new", "eventType": "BRAND_NEW_TR_EVENT"}
+
+    def _run(self, tmp_path, **kwargs):
+        from pytr.conv_pp import Converter
+
+        return _run_export_pp([*self.ARGV, str(tmp_path)], converter=Converter, **kwargs)
+
+    def test_gaps_are_recorded_in_the_run_folder(self, tmp_path):
+        self._run(tmp_path, fake_tl_events=[self._unknown()])
+        (run_dir,) = tmp_path.iterdir()
+        assert json.loads((run_dir / "unconverted.json").read_text(encoding="utf-8")) == ["u1"]
+
+    def test_unconverted_event_is_retried_even_outside_the_fetch_window(self, tmp_path):
+        old = _make_run(tmp_path, "2026-08-15_10-00-00", events=[self._unknown(), _tr_event("ok")])
+        (old / "unconverted.json").write_text('["u1"]', encoding="utf-8")
+        captured = _run_export_pp([*self.ARGV, str(tmp_path)])
+        converted = captured["converter"].return_value.convert.call_args.args[0]
+        assert [e["id"] for e in converted] == ["u1"]
+
+    def test_refetched_event_is_not_duplicated(self, tmp_path):
+        old = _make_run(tmp_path, "2026-08-15_10-00-00", events=[self._unknown()])
+        (old / "unconverted.json").write_text('["u1"]', encoding="utf-8")
+        captured = _run_export_pp([*self.ARGV, str(tmp_path)], fake_tl_events=[self._unknown()])
+        converted = captured["converter"].return_value.convert.call_args.args[0]
+        assert [e["id"] for e in converted] == ["u1"]
+
+    def test_event_converted_by_a_later_run_is_not_retried(self, tmp_path):
+        old = _make_run(tmp_path, "2026-08-15_10-00-00", events=[self._unknown()])
+        (old / "unconverted.json").write_text('["u1"]', encoding="utf-8")
+        _make_run(tmp_path, "2026-08-16_10-00-00", events=[self._unknown()])
+        captured = _run_export_pp([*self.ARGV, str(tmp_path)])
+        assert captured["converter"].return_value.convert.call_args.args[0] == []
+
+    def test_documents_of_retried_events_are_not_downloaded(self, tmp_path):
+        """Their signed document URLs have expired; downloading them would save error pages as PDF."""
+        doc = {"id": "d1", "title": "Abrechnung", "detail": "15.08.2026", "action": {"payload": "https://x/a.pdf"}}
+        event = {**self._unknown(), "details": {"sections": [{"type": "documents", "data": [doc]}]}}
+        old = _make_run(tmp_path, "2026-08-15_10-00-00", events=[event])
+        (old / "unconverted.json").write_text('["u1"]', encoding="utf-8")
+        downloader = MagicMock()
+        _run_export_pp([*self.ARGV, str(tmp_path), "-F", str(tmp_path / "docs")], fake_downloader=downloader)
+        downloader.return_value.dl.assert_not_called()
